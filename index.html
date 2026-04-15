@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finopoly Poker – Quant Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --felt: #1a4731;
+    --felt-light: #205a3c;
+    --felt-dark: #0f2d1f;
+    --gold: #c9a84c;
+    --gold-light: #f0d07a;
+    --cream: #f5ede0;
+    --red: #c0392b;
+    --red-light: #e74c3c;
+    --chip-blue: #2980b9;
+    --chip-white: #ecf0f1;
+    --chip-black: #2c3e50;
+    --text-light: #f5ede0;
+    --shadow: rgba(0,0,0,0.5);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Space Mono', monospace;
+    background: radial-gradient(ellipse at center, #0f2d1f 0%, #060f0a 100%);
+    min-height: 100vh;
+    color: var(--cream);
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(45deg, transparent, transparent 2px, rgba(255,255,255,0.01) 2px, rgba(255,255,255,0.01) 4px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .screen { display: none; position: relative; z-index: 1; }
+  .screen.active { display: flex; flex-direction: column; min-height: 100vh; }
+
+  .header {
+    text-align: center;
+    padding: 24px 16px 8px;
+  }
+  .header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.8rem, 5vw, 3.5rem);
+    font-weight: 900;
+    color: var(--gold);
+    text-shadow: 0 2px 12px rgba(201,168,76,0.4), 0 0 40px rgba(201,168,76,0.15);
+    letter-spacing: 2px;
+  }
+  .header .subtitle {
+    color: rgba(245,237,224,0.5);
+    font-size: 0.7rem;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  .divider {
+    height: 2px;
+    background: linear-gradient(to right, transparent, var(--gold), transparent);
+    margin: 8px 48px;
+    opacity: 0.5;
+  }
+
+  #setup {
+    align-items: center;
+    justify-content: flex-start;
+    padding-bottom: 40px;
+  }
+
+  .setup-card {
+    background: rgba(32,90,60,0.5);
+    border: 1px solid rgba(201,168,76,0.3);
+    border-radius: 16px;
+    padding: 32px;
+    margin: 16px;
+    max-width: 650px;
+    width: calc(100% - 32px);
+    backdrop-filter: blur(8px);
+  }
+
+  .setup-card h2 {
+    font-family: 'Playfair Display', serif;
+    color: var(--gold);
+    font-size: 1.3rem;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .rules-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  @media(max-width:500px){ .rules-grid { grid-template-columns: 1fr; } }
+
+  .rule-item {
+    background: rgba(15,45,31,0.6);
+    border: 1px solid rgba(201,168,76,0.15);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+  .rule-item .rank {
+    color: var(--gold);
+    font-weight: 700;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    display: block;
+    margin-bottom: 3px;
+  }
+
+  .rules-text {
+    font-size: 0.75rem;
+    line-height: 1.6;
+    color: rgba(245,237,224,0.8);
+    margin-bottom: 12px;
+  }
+  .rules-text strong { color: var(--gold); }
+  .rules-list { margin-left: 20px; font-size: 0.75rem; color: rgba(245,237,224,0.8); line-height: 1.6;}
+  .rules-list li { margin-bottom: 6px; }
+
+  .rounds-selector {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: center;
+    margin: 20px 0;
+    flex-wrap: wrap;
+  }
+  .rounds-selector label {
+    font-size: 0.8rem;
+    color: var(--gold);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .rounds-input {
+    background: rgba(15,45,31,0.8);
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    color: var(--cream);
+    font-family: 'Space Mono', monospace;
+    font-size: 1.1rem;
+    padding: 8px 16px;
+    width: 100px;
+    text-align: center;
+  }
+  .rounds-input:focus { outline: none; border-color: var(--gold-light); box-shadow: 0 0 12px rgba(201,168,76,0.3); }
+
+  .btn {
+    cursor: pointer;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    padding: 14px 32px;
+    font-size: 0.8rem;
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, var(--gold) 0%, var(--gold-light) 50%, var(--gold) 100%);
+    color: #1a1a1a;
+    box-shadow: 0 4px 20px rgba(201,168,76,0.35);
+  }
+  .btn-gold:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(201,168,76,0.5); }
+  .btn-gold:active { transform: translateY(0); }
+  .btn-gold:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  #game {
+    align-items: stretch;
+    padding: 0 0 40px;
+  }
+
+  .scoreboard {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(15,45,31,0.9);
+    border-bottom: 2px solid rgba(201,168,76,0.3);
+    padding: 12px 20px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .score-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 100px;
+  }
+  .score-label {
+    font-size: 0.6rem;
+    color: rgba(245,237,224,0.5);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .score-value {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--gold);
+    line-height: 1;
+  }
+  .score-value.positive { color: #2ecc71; }
+  .score-value.negative { color: #e74c3c; }
+  
+  .round-info {
+    font-size: 0.65rem;
+    color: rgba(245,237,224,0.6);
+    text-align: center;
+    letter-spacing: 2px;
+  }
+  .round-info strong { color: var(--cream); font-size: 1rem; font-family: 'Playfair Display', serif; }
+
+  .table-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 16px;
+    gap: 24px;
+  }
+
+  .player-zone { width: 100%; max-width: 560px; }
+  .zone-label {
+    font-size: 0.6rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: rgba(245,237,224,0.4);
+    margin-bottom: 10px;
+    text-align: center;
+  }
+
+  .cards-row {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .card {
+    width: 80px;
+    height: 112px;
+    border-radius: 10px;
+    background: white;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 6px 8px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.8);
+    position: relative;
+    transition: transform 0.3s;
+    flex-shrink: 0;
+  }
+  .card.red-card { color: #c0392b; }
+  .card.black-card { color: #1a1a2e; }
+  .card.hidden-card {
+    background: linear-gradient(135deg, #1a4731 25%, #205a3c 50%, #1a4731 75%);
+    background-size: 8px 8px;
+  }
+  .card.community-card {
+    width: 90px;
+    height: 126px;
+    border: 3px solid var(--gold);
+    box-shadow: 0 6px 30px rgba(201,168,76,0.4), 0 0 0 1px rgba(201,168,76,0.2);
+  }
+  .card.revealed { animation: flipIn 0.4s ease; }
+  @keyframes flipIn {
+    0% { transform: rotateY(90deg) scale(0.9); opacity: 0; }
+    100% { transform: rotateY(0deg) scale(1); opacity: 1; }
+  }
+
+  .card-corner { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+  .card-rank { font-size: 1rem; font-weight: 900; font-family: 'Playfair Display', serif; }
+  .card-suit { font-size: 0.75rem; }
+  .card-center { font-size: 2rem; text-align: center; }
+  .card-corner.bottom { transform: rotate(180deg); align-self: flex-end; }
+
+  .hidden-pattern {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 8px 6px;
+    height: 100%;
+  }
+  .hidden-pattern span {
+    background: rgba(201,168,76,0.3);
+    border-radius: 3px;
+    display: block;
+  }
+
+  .community-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .community-label {
+    font-size: 0.6rem;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--gold);
+    opacity: 0.8;
+  }
+
+  .action-area {
+    width: 100%;
+    max-width: 560px;
+    background: rgba(15,45,31,0.8);
+    border: 1px solid var(--gold);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .bet-input-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .input-wrapper { position: relative; }
+  .input-wrapper::before {
+    content: '$';
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--gold);
+    font-weight: bold;
+    font-size: 1.1rem;
+  }
+  #humanBetInput { padding-left: 28px; width: 140px; }
+  #humanBetInput:disabled { opacity: 0.5; }
+  .max-bet-label { font-size: 0.65rem; color: rgba(245,237,224,0.6); margin-top: 6px; display: block; }
+  
+  #mcProgressArea { display: none; flex-direction: column; gap: 8px; align-items: center; margin-top: 10px; }
+  .mc-title { font-size: 0.75rem; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; }
+  .progress-bar { width: 100%; max-width: 300px; height: 10px; background: rgba(0,0,0,0.5); border-radius: 10px; overflow: hidden; border: 1px solid rgba(201,168,76,0.3); }
+  .progress-fill { height: 100%; width: 100%; background: linear-gradient(90deg, var(--gold), #f39c12); transition: width 0.1s linear; }
+  .mc-stats { font-size: 0.8rem; color: var(--cream); font-family: monospace; }
+
+  .result-panel {
+    width: 100%;
+    max-width: 560px;
+    background: rgba(15,45,31,0.9);
+    border: 1px solid rgba(201,168,76,0.3);
+    border-radius: 14px;
+    padding: 20px;
+    text-align: center;
+    display: none;
+    animation: slideUp 0.3s ease;
+  }
+  .result-panel.show { display: block; }
+  @keyframes slideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  .result-headline {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .result-headline.win { color: #2ecc71; }
+  .result-headline.lose { color: #e74c3c; }
+  .result-headline.tie { color: var(--gold); }
+
+  .bet-summary {
+    background: rgba(0,0,0,0.3);
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 0.75rem;
+    margin: 10px 0;
+    color: var(--cream);
+  }
+  .bet-summary span { color: var(--gold); font-weight: bold; }
+
+  .result-details {
+    font-size: 0.7rem;
+    color: rgba(245,237,224,0.6);
+    margin-bottom: 12px;
+    line-height: 1.8;
+  }
+  .result-details .hand-name { color: var(--cream); font-weight: 700; }
+
+  .bot-reveal { display: flex; justify-content: center; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+
+  .score-delta {
+    display: flex;
+    justify-content: center;
+    gap: 32px;
+    margin: 16px 0;
+    font-size: 0.8rem;
+  }
+  .delta-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .delta-label { font-size: 0.55rem; letter-spacing: 2px; color: rgba(245,237,224,0.4); text-transform: uppercase;}
+  .delta-val { font-family: 'Playfair Display', serif; font-size: 1.4rem; font-weight: 700; }
+  .delta-val.pos { color: #2ecc71; }
+  .delta-val.neg { color: #e74c3c; }
+  .delta-val.zero { color: rgba(245,237,224,0.4); }
+
+  .btn-next {
+    background: linear-gradient(135deg, var(--gold) 0%, var(--gold-light) 100%);
+    color: #1a1a1a;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 28px;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 4px;
+  }
+  .btn-next:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(201,168,76,0.4); }
+
+  #end { align-items: center; justify-content: center; padding: 40px 16px; }
+  .end-card {
+    background: rgba(32,90,60,0.5);
+    border: 1px solid rgba(201,168,76,0.4);
+    border-radius: 20px;
+    padding: 40px 32px;
+    max-width: 480px;
+    width: 100%;
+    text-align: center;
+    backdrop-filter: blur(8px);
+  }
+  .end-trophy { font-size: 3.5rem; margin-bottom: 12px; }
+  .end-title { font-family: 'Playfair Display', serif; font-size: 2rem; color: var(--gold); margin-bottom: 8px; }
+  .end-subtitle { color: rgba(245,237,224,0.5); font-size: 0.7rem; letter-spacing: 2px; margin-bottom: 28px; }
+  .end-scores { display: flex; justify-content: center; gap: 32px; margin-bottom: 28px; }
+  .end-score-block { display: flex; flex-direction: column; align-items: center; }
+  .end-score-label { font-size: 0.6rem; letter-spacing: 2px; color: rgba(245,237,224,0.4); margin-bottom: 6px; }
+  .end-score-val { font-family: 'Playfair Display', serif; font-size: 2rem; font-weight: 900; color: var(--gold); }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: rgba(15,45,31,0.95);
+    border: 1px solid var(--gold);
+    color: var(--cream);
+    padding: 10px 24px;
+    border-radius: 100px;
+    font-size: 0.7rem;
+    letter-spacing: 1px;
+    z-index: 100;
+    transition: transform 0.3s;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  .sound-toggle {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 300;
+    background: rgba(15,45,31,0.85);
+    border: 1px solid rgba(201,168,76,0.4);
+    border-radius: 8px;
+    color: var(--gold);
+    font-size: 1.1rem;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .sound-toggle:hover { background: rgba(32,90,60,0.9); }
+  .sound-toggle.muted { opacity: 0.45; }
+</style>
+</head>
+<body>
+
+<div class="sound-toggle" id="soundToggle" title="Toggle sound" onclick="toggleSound()">🔊</div>
+
+<div id="setup" class="screen active">
+  <div class="header">
+    <h1>♠ FINOPOLY QUANT ♠</h1>
+    <div class="subtitle">Prop Desk Operations (Pre-Flop)</div>
+    <div class="divider"></div>
+  </div>
+
+  <div class="setup-card">
+    <h2>📈 The Currency Rules</h2>
+    <p class="rules-text">Welcome to the Prop Desk. Both players start with <strong>$1,000</strong> in capital.</p>
+    <ul class="rules-list">
+      <li><strong>Hidden Community Card:</strong> The community card is dealt face down! You must calculate your wager based <strong>ONLY on your 2 initial hole cards.</strong></li>
+      <li><strong>Decoupled Payouts:</strong> Bets are independent. If you wager $X and win, you gain $X. If you lose, you lose $X. The bot's wagers affect only its own bankroll.</li>
+      <li><strong>Time Limit:</strong> You have exactly <strong>25 seconds</strong> per round to place your bet. If the timer expires, your current input (or the minimum ante) is submitted automatically.</li>
+      <li><strong>Mandatory Ante:</strong> A minimum bet of <strong>$10</strong> is required every round.</li>
+      <li><strong>Margin Call:</strong> If either player's bankroll hits $0, they are liquidated.</li>
+    </ul>
+  </div>
+
+  <div class="setup-card">
+    <h2>📋 Hand Rankings <span style="font-size:0.7rem;color:rgba(245,237,224,0.4);font-family:'Space Mono',monospace;">(highest → lowest)</span></h2>
+    <div class="rules-grid">
+      <div class="rule-item"><span class="rank">① Straight Flush</span>3 same-suit sequential cards. Tie: higher top card. A-2-3 is lowest.</div>
+      <div class="rule-item"><span class="rank">② Three of a Kind</span>3 cards of same rank. Tie: higher rank wins.</div>
+      <div class="rule-item"><span class="rank">③ Straight</span>3 sequential cards, mixed suits. Tie: higher top card.</div>
+      <div class="rule-item"><span class="rank">④ Flush</span>3 same-suit cards, not sequential. Tie: top-down.</div>
+      <div class="rule-item"><span class="rank">⑤ Pair</span>2 cards same rank + kicker. Tie: pair, then kicker.</div>
+      <div class="rule-item"><span class="rank">⑥ High Card</span>None of the above. Tie: compare cards top-down.</div>
+    </div>
+  </div>
+
+  <div class="setup-card" style="text-align:center;">
+    <h2 style="justify-content:center;">⚙️ Game Setup</h2>
+    <div class="rounds-selector">
+      <label>Max Rounds (Ends early if bankrupt):</label>
+      <input type="number" class="rounds-input" id="roundsInput" value="10" min="1" max="100">
+    </div>
+    <button class="btn btn-gold" onclick="playClick(); startGame()">Initialize Capital ♠</button>
+  </div>
+</div>
+
+<div id="game" class="screen">
+  <div class="scoreboard">
+    <div class="score-block">
+      <div class="score-label">Your Capital</div>
+      <div class="score-value" id="humanScore">$1,000</div>
+    </div>
+    <div class="round-info">
+      Round <strong id="roundNum">1</strong> of <strong id="totalRounds">10</strong>
+      <br><span id="roundStatus">Place your wager</span>
+    </div>
+    <div class="score-block">
+      <div class="score-label">Bot Capital</div>
+      <div class="score-value" id="botScore">$1,000</div>
+    </div>
+  </div>
+
+  <div class="table-area">
+    <div class="player-zone">
+      <div class="zone-label">🤖 Opponent (Hidden)</div>
+      <div class="cards-row">
+        <div class="card hidden-card" id="botCard1">
+          <div class="hidden-pattern"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="card hidden-card" id="botCard2">
+          <div class="hidden-pattern"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="community-area">
+      <div class="community-label">⟡ Market Indicator (Community) ⟡</div>
+      <div class="card hidden-card community-card" id="communityCard">
+        <div class="hidden-pattern"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+    </div>
+
+    <div class="player-zone">
+      <div class="zone-label">🧑 Your Portfolio</div>
+      <div class="cards-row">
+        <div class="card revealed" id="humanCard1">
+          <div class="card-corner"><div class="card-rank" id="h1Rank">A</div><div class="card-suit" id="h1Suit">♠</div></div>
+          <div class="card-center" id="h1Center">♠</div>
+          <div class="card-corner bottom"><div class="card-rank" id="h1RankB">A</div><div class="card-suit" id="h1SuitB">♠</div></div>
+        </div>
+        <div class="card revealed" id="humanCard2">
+          <div class="card-corner"><div class="card-rank" id="h2Rank">K</div><div class="card-suit" id="h2Suit">♥</div></div>
+          <div class="card-center" id="h2Center">♥</div>
+          <div class="card-corner bottom"><div class="card-rank" id="h2RankB">K</div><div class="card-suit" id="h2SuitB">♥</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="action-area" id="actionArea">
+      <div id="bettingInputArea">
+        <div class="bet-input-row">
+          <div class="input-wrapper">
+            <input type="number" class="rounds-input" id="humanBetInput" min="10" placeholder="10">
+          </div>
+          <button class="btn btn-gold" id="placeBetBtn" onclick="playClick(); executeWager()">Commit Capital</button>
+        </div>
+        <span class="max-bet-label">Max Available: <strong style="color:var(--gold)" id="maxBetLabel">$1000</strong> (Min Ante: $10)</span>
+      </div>
+      
+      <div id="mcProgressArea">
+        <div class="mc-title">Round Timer</div>
+        <div class="progress-bar"><div class="progress-fill" id="mcFill"></div></div>
+        <div class="mc-stats"><span id="mcTime">25</span>s remaining</div>
+      </div>
+    </div>
+
+    <div class="result-panel" id="resultPanel">
+      <div class="result-headline" id="resultHeadline">—</div>
+      <div class="bet-summary" id="betSummary"></div>
+      <div class="result-details" id="resultDetails"></div>
+      <div class="bot-reveal" id="botReveal"></div>
+      <div class="score-delta">
+        <div class="delta-item"><div class="delta-label">Equity Change</div><div class="delta-val" id="deltaHuman">$0</div></div>
+        <div class="delta-item"><div class="delta-label">Bot Equity Change</div><div class="delta-val" id="deltaBot">$0</div></div>
+      </div>
+      <button class="btn-next" id="nextBtn" onclick="playClick(); nextRound()">Next Round →</button>
+    </div>
+  </div>
+</div>
+
+<div id="end" class="screen">
+  <div class="header">
+    <h1>♠ FINOPOLY QUANT ♠</h1>
+    <div class="divider"></div>
+  </div>
+  <div class="end-card">
+    <div class="end-trophy" id="endTrophy">🏆</div>
+    <div class="end-title" id="endTitle">Trading Ceased</div>
+    <div class="end-subtitle" id="endSubtitle">FINAL PORTFOLIO VALUE</div>
+    <div class="end-scores">
+      <div class="end-score-block">
+        <div class="end-score-label">YOUR CAPITAL</div>
+        <div class="end-score-val" id="endHumanScore">$0</div>
+      </div>
+      <div class="end-score-block">
+        <div class="end-score-label">BOT CAPITAL</div>
+        <div class="end-score-val" id="endBotScore">$0</div>
+      </div>
+    </div>
+    <button class="btn btn-gold" onclick="playClick(); backToSetup()" style="width:100%;">New Session ↩</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─────────────────────────────────────────────
+// AUDIO ENGINE 
+// ─────────────────────────────────────────────
+let audioCtx = null;
+let soundEnabled = true;
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  const btn = document.getElementById('soundToggle');
+  btn.textContent = soundEnabled ? '🔊' : '🔇';
+  btn.classList.toggle('muted', !soundEnabled);
+}
+function playClick() {
+  if (!soundEnabled) return;
+  try { const ctx = getAudioCtx(); const osc = ctx.createOscillator(); const gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination); osc.type = 'sine'; osc.frequency.setValueAtTime(900, ctx.currentTime); osc.frequency.exponentialRampToValueAtTime(600, ctx.currentTime + 0.04); gain.gain.setValueAtTime(0.18, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07); osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.07); } catch(e) {}
+}
+function playWin() {
+  if (!soundEnabled) return;
+  try { const ctx = getAudioCtx(); const notes = [523.25, 659.25, 783.99, 1046.50]; notes.forEach((freq, i) => { const osc = ctx.createOscillator(); const gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination); osc.type = 'triangle'; const t = ctx.currentTime + i * 0.1; osc.frequency.setValueAtTime(freq, t); gain.gain.setValueAtTime(0.0, t); gain.gain.linearRampToValueAtTime(0.22, t + 0.03); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35); osc.start(t); osc.stop(t + 0.35); }); } catch(e) {}
+}
+function playLoss() {
+  if (!soundEnabled) return;
+  try { const ctx = getAudioCtx(); const osc = ctx.createOscillator(); const gain = ctx.createGain(); const dist = ctx.createWaveShaper(); const curve = new Float32Array(256); for (let i=0; i<256; i++) { const x = (i*2)/256-1; curve[i] = (Math.PI+200)*x/(Math.PI+200*Math.abs(x)); } dist.curve = curve; osc.connect(dist); dist.connect(gain); gain.connect(ctx.destination); osc.type = 'sawtooth'; const t = ctx.currentTime; osc.frequency.setValueAtTime(370, t); osc.frequency.setValueAtTime(370, t + 0.08); osc.frequency.exponentialRampToValueAtTime(220, t + 0.22); osc.frequency.exponentialRampToValueAtTime(155, t + 0.55); osc.frequency.exponentialRampToValueAtTime(110, t + 0.85); gain.gain.setValueAtTime(0.0, t); gain.gain.linearRampToValueAtTime(0.3, t + 0.06); gain.gain.setValueAtTime(0.28, t + 0.22); gain.gain.linearRampToValueAtTime(0.18, t + 0.55); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.95); osc.start(t); osc.stop(t + 0.95); } catch(e) {}
+}
+function playDeal() {
+  if (!soundEnabled) return;
+  try { const ctx = getAudioCtx(); const bufSize = ctx.sampleRate * 0.06; const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate); const data = buf.getChannelData(0); for (let i=0; i<bufSize; i++) { data[i] = (Math.random()*2-1) * Math.pow(1 - i/bufSize, 3) * 0.4; } const src = ctx.createBufferSource(); const gain = ctx.createGain(); const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 600; src.buffer = buf; src.connect(filter); filter.connect(gain); gain.connect(ctx.destination); gain.gain.setValueAtTime(0.7, ctx.currentTime); src.start(ctx.currentTime); } catch(e) {}
+}
+function playTie() {
+  if (!soundEnabled) return;
+  try { const ctx = getAudioCtx(); [440, 440].forEach((freq, i) => { const osc = ctx.createOscillator(); const gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination); osc.type = 'sine'; const t = ctx.currentTime + i * 0.18; osc.frequency.setValueAtTime(freq, t); gain.gain.setValueAtTime(0.15, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22); osc.start(t); osc.stop(t + 0.22); }); } catch(e) {}
+}
+
+// ─────────────────────────────────────────────
+// CARD ENGINE 
+// ─────────────────────────────────────────────
+const RANKS = "23456789TJQKA";
+const SUITS = "SHDC";
+const RANK_VALUE = {};
+RANKS.split('').forEach((r, i) => RANK_VALUE[r] = i + 2);
+const SUIT_SYMBOL = { S: '♠', H: '♥', D: '♦', C: '♣' };
+const SUIT_COLOR  = { S: 'black', H: 'red', D: 'red', C: 'black' };
+const RANK_DISPLAY = { T: '10', J: 'J', Q: 'Q', K: 'K', A: 'A' };
+
+function getDeck() {
+  const deck = [];
+  for (const r of RANKS) for (const s of SUITS) deck.push(r + s);
+  return deck;
+}
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+function parseCard(c) { return { rank: RANK_VALUE[c[0]], suit: c[1], raw: c }; }
+function rankDisplay(r) { return RANK_DISPLAY[r] || r; }
+
+function isStraight(rankVals) {
+  const r = [...rankVals].sort((a,b) => a - b);
+  if (r[0]+1 === r[1] && r[1]+1 === r[2]) return { is: true, high: r[2] };
+  if (new Set(r).size === 3 && r.includes(14) && r.includes(2) && r.includes(3)) return { is: true, high: 3 };
+  return { is: false, high: 0 };
+}
+
+function evaluateHand(cards) {
+  const parsed = cards.map(parseCard);
+  const ranks = parsed.map(c => c.rank);
+  const suits = parsed.map(c => c.suit);
+  const ranksDesc = [...ranks].sort((a,b) => b - a);
+  const counts = {};
+  ranks.forEach(r => counts[r] = (counts[r] || 0) + 1);
+  const isFlush = new Set(suits).size === 1;
+  const { is: isSt, high: stHigh } = isStraight(ranks);
+  const vals = Object.values(counts);
+
+  if (isFlush && isSt)  return { cat: 5, name: 'Straight Flush', tiebreak: [stHigh] };
+  if (vals.includes(3)) return { cat: 4, name: 'Three of a Kind', tiebreak: [+Object.keys(counts).find(k => counts[k]===3)] };
+  if (isSt)             return { cat: 3, name: 'Straight',        tiebreak: [stHigh] };
+  if (isFlush)          return { cat: 2, name: 'Flush',           tiebreak: ranksDesc };
+  if (vals.includes(2)) {
+    const pair = +Object.keys(counts).find(k => counts[k]===2);
+    const kick = +Object.keys(counts).find(k => counts[k]===1);
+    return { cat: 1, name: 'Pair', tiebreak: [pair, kick] };
+  }
+  return { cat: 0, name: 'High Card', tiebreak: ranksDesc };
+}
+
+function compareHands(h1, h2) {
+  if (h1.cat !== h2.cat) return h1.cat > h2.cat ? 1 : -1;
+  for (let i = 0; i < Math.max(h1.tiebreak.length, h2.tiebreak.length); i++) {
+    const a = h1.tiebreak[i] || 0, b = h2.tiebreak[i] || 0;
+    if (a !== b) return a > b ? 1 : -1;
+  }
+  return 0;
+}
+
+// ─────────────────────────────────────────────
+// GAME STATE
+// ─────────────────────────────────────────────
+const STARTING_CAPITAL = 1000;
+let state = {
+  humanScore: STARTING_CAPITAL,
+  botScore: STARTING_CAPITAL,
+  round: 0,
+  totalRounds: 10,
+  humanHole: [],
+  botHole: [],
+  community: '',
+  humanEv: null,
+  botEv: null,
+  humanBet: 0,
+  botBet: 0,
+  userCommitted: false
+};
+
+const formatCurr = (num) => '$' + Math.floor(num).toLocaleString();
+
+// ─────────────────────────────────────────────
+// ASYNC PRE-FLOP SIMULATION (25 Seconds)
+// ─────────────────────────────────────────────
+function runMonteCarloAsync(botHole, durationMs, progressCb) {
+  return new Promise(resolve => {
+    let wins = 0;
+    let trials = 0;
+    const startTime = performance.now();
+    const fullDeck = getDeck();
+    
+    // The Bot only knows its 2 hole cards.
+    const deck = fullDeck.filter(c => !botHole.includes(c)); 
+
+    function chunk() {
+      const now = performance.now();
+      const elapsed = now - startTime;
+      
+      if (elapsed >= durationMs) {
+        resolve(trials === 0 ? 0 : wins / trials);
+        return;
+      }
+
+      for(let i=0; i<4000; i++) {
+        // Draw 3 distinct random cards (1 community, 2 human hole cards)
+        let r1 = Math.floor(Math.random() * deck.length);
+        let r2 = Math.floor(Math.random() * deck.length);
+        while(r2 === r1) r2 = Math.floor(Math.random() * deck.length);
+        let r3 = Math.floor(Math.random() * deck.length);
+        while(r3 === r1 || r3 === r2) r3 = Math.floor(Math.random() * deck.length);
+
+        const comm = deck[r1];
+        const human1 = deck[r2];
+        const human2 = deck[r3];
+
+        const botEv = evaluateHand([...botHole, comm]);
+        const humanEv = evaluateHand([human1, human2, comm]);
+        
+        const cmp = compareHands(botEv, humanEv);
+        if (cmp === 1) wins++;
+        else if (cmp === 0) wins += 0.5;
+        trials++;
+      }
+
+      if (progressCb) progressCb(elapsed / durationMs, trials, durationMs - elapsed);
+      requestAnimationFrame(chunk);
+    }
+    chunk();
+  });
+}
+
+// ─────────────────────────────────────────────
+// MAIN GAME LOOP
+// ─────────────────────────────────────────────
+function startGame() {
+  const n = parseInt(document.getElementById('roundsInput').value);
+  if (isNaN(n) || n < 1) { showToast('Please enter a valid round count'); return; }
+  state.humanScore = STARTING_CAPITAL;
+  state.botScore = STARTING_CAPITAL;
+  state.round = 0;
+  state.totalRounds = n;
+  showScreen('game');
+  dealRound();
+}
+
+function dealRound() {
+  state.round++;
+  state.userCommitted = false;
+  
+  document.getElementById('roundNum').textContent = state.round;
+  document.getElementById('totalRounds').textContent = state.totalRounds;
+  updateScoreDisplay();
+
+  const deck = shuffle(getDeck());
+  state.humanHole = [deck.pop(), deck.pop()];
+  state.botHole   = [deck.pop(), deck.pop()];
+  state.community = deck.pop();
+
+  playDeal();
+
+  // Keep Community Card Hidden safely without deleting inner content
+  document.getElementById('communityCard').innerHTML = `<div class="hidden-pattern"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>`;
+  document.getElementById('communityCard').className = 'card hidden-card community-card';
+
+  renderCard(state.humanHole[0], 'h1Rank','h1Suit','h1Center','h1RankB','h1SuitB','humanCard1');
+  renderCard(state.humanHole[1], 'h2Rank','h2Suit','h2Center','h2RankB','h2SuitB','humanCard2');
+
+  ['botCard1','botCard2'].forEach(id => {
+    document.getElementById(id).innerHTML = `<div class="hidden-pattern">${'<span></span>'.repeat(9)}</div>`;
+    document.getElementById(id).className = 'card hidden-card';
+  });
+
+  document.getElementById('resultPanel').classList.remove('show');
+  document.getElementById('actionArea').style.display = 'flex';
+  
+  // Show input and timer simultaneously
+  document.getElementById('bettingInputArea').style.display = 'block';
+  document.getElementById('mcProgressArea').style.display = 'flex';
+  
+  const hInput = document.getElementById('humanBetInput');
+  hInput.value = '';
+  hInput.disabled = false;
+  hInput.max = Math.floor(state.humanScore);
+  
+  const btn = document.getElementById('placeBetBtn');
+  btn.disabled = false;
+  btn.textContent = 'Commit Capital';
+  document.getElementById('maxBetLabel').textContent = formatCurr(state.humanScore);
+  
+  // Start 25s timer immediately
+  const simTimeMs = 25000; 
+  runMonteCarloAsync(state.botHole, simTimeMs, (perc, trials, msLeft) => {
+    document.getElementById('mcFill').style.width = `${(1 - perc) * 100}%`;
+    document.getElementById('mcTime').textContent = Math.ceil(msLeft / 1000);
+  }).then(p => {
+    
+    // Auto-commit if user hasn't clicked
+    if (!state.userCommitted) {
+      const rawBet = parseInt(document.getElementById('humanBetInput').value);
+      let humanBet = isNaN(rawBet) ? 10 : rawBet;
+      if (humanBet < 10) humanBet = 10;
+      if (humanBet > state.humanScore) humanBet = Math.floor(state.humanScore);
+      state.humanBet = humanBet;
+      state.userCommitted = true;
+    }
+
+    // Mathematical Strategy Execution - FULL KELLY UPDATE
+    const fFull = (2 * p) - 1;
+    
+    if (fFull <= 0) {
+      // Disguise Negative EV (Random Bluff)
+      const maxBluff = Math.min(50, state.botScore);
+      const minBluff = Math.min(10, state.botScore);
+      state.botBet = Math.floor(Math.random() * (maxBluff - minBluff + 1)) + minBluff;
+    } else {
+      // Positive EV - FULL KELLY APPLIED
+      state.botBet = Math.max(10, Math.floor(state.botScore * fFull));
+    }
+    
+    resolveRound();
+  });
+}
+
+function executeWager() {
+  const rawBet = parseInt(document.getElementById('humanBetInput').value);
+  const humanBet = isNaN(rawBet) ? 0 : rawBet;
+  const MIN_BET = 10; 
+
+  if (humanBet < MIN_BET || humanBet > state.humanScore) {
+    showToast(`Minimum bet is $${MIN_BET}. Max is ${formatCurr(state.humanScore)}`);
+    return;
+  }
+  
+  state.humanBet = humanBet;
+  state.userCommitted = true;
+  
+  // Lock UI while waiting for 25s round timer to finish
+  document.getElementById('humanBetInput').disabled = true;
+  const btn = document.getElementById('placeBetBtn');
+  btn.disabled = true;
+  btn.textContent = 'Committed (Waiting...)';
+}
+
+// BUG FIX: Completely rebuild the community card safely
+function revealCommunityCard(raw) {
+  const r = raw[0], s = raw[1];
+  const rDisp = rankDisplay(r);
+  const sSym  = SUIT_SYMBOL[s];
+  const isRed = SUIT_COLOR[s] === 'red';
+  const el = document.getElementById('communityCard');
+  el.className = 'card revealed community-card ' + (isRed ? 'red-card' : 'black-card');
+  el.innerHTML = `
+    <div class="card-corner"><div class="card-rank">${rDisp}</div><div class="card-suit">${sSym}</div></div>
+    <div class="card-center">${sSym}</div>
+    <div class="card-corner bottom"><div class="card-rank">${rDisp}</div><div class="card-suit">${sSym}</div></div>
+  `;
+}
+
+function resolveRound() {
+  document.getElementById('actionArea').style.display = 'none';
+
+  // REVEAL Phase: Safely show the community card using the new function
+  revealCommunityCard(state.community);
+
+  // Evaluate final hands
+  state.humanEv = evaluateHand([...state.humanHole, state.community]);
+  state.botEv   = evaluateHand([...state.botHole, state.community]);
+
+  const winner = compareHands(state.humanEv, state.botEv);
+  
+  let dHuman = 0, dBot = 0;
+  
+  // Decoupled Bets Logic
+  if (winner === 1) {
+    dHuman = state.humanBet;
+    dBot = -state.botBet;
+  } else if (winner === -1) {
+    dHuman = -state.humanBet;
+    dBot = state.botBet;
+  } else {
+    // Tie
+    dHuman = 0; 
+    dBot = 0;
+  }
+
+  state.humanScore += dHuman;
+  state.botScore   += dBot;
+
+  if (dHuman > 0) playWin();
+  else if (dHuman < 0) playLoss();
+  else playTie();
+
+  revealBotCard(state.botHole[0], 'botCard1');
+  revealBotCard(state.botHole[1], 'botCard2');
+
+  showResult(winner, dHuman, dBot);
+  updateScoreDisplay();
+
+  if (state.humanScore <= 0 || state.botScore <= 0 || state.round >= state.totalRounds) {
+    document.getElementById('nextBtn').textContent = 'Final Liquidation Report →';
+    document.getElementById('nextBtn').onclick = () => { playClick(); endGame(); };
+  } else {
+    document.getElementById('nextBtn').textContent = 'Next Trading Round →';
+    document.getElementById('nextBtn').onclick = () => { playClick(); dealRound(); };
+  }
+}
+
+function renderCard(raw, rankId, suitId, centerId, rankBId, suitBId, cardId) {
+  const r = raw[0], s = raw[1];
+  const rDisp = rankDisplay(r);
+  const sSym  = SUIT_SYMBOL[s];
+  const isRed = SUIT_COLOR[s] === 'red';
+  const el = document.getElementById(cardId);
+  if (el) {
+    el.className = 'card revealed ' + (isRed ? 'red-card' : 'black-card');
+  }
+  document.getElementById(rankId).textContent  = rDisp;
+  document.getElementById(suitId).textContent  = sSym;
+  document.getElementById(centerId).textContent = sSym;
+  document.getElementById(rankBId).textContent  = rDisp;
+  document.getElementById(suitBId).textContent  = sSym;
+}
+
+function renderSmallCard(raw) {
+  const r = raw[0], s = raw[1];
+  const rDisp = rankDisplay(r);
+  const sSym  = SUIT_SYMBOL[s];
+  const isRed = SUIT_COLOR[s] === 'red';
+  return `<div class="card ${isRed?'red-card':'black-card'} revealed" style="width:60px;height:85px;padding:4px 6px;font-size:0.85rem;">
+    <div class="card-corner"><div class="card-rank" style="font-size:0.8rem;">${rDisp}</div><div class="card-suit" style="font-size:0.6rem;">${sSym}</div></div>
+    <div class="card-center" style="font-size:1.4rem;">${sSym}</div>
+    <div class="card-corner bottom"><div class="card-rank" style="font-size:0.8rem;">${rDisp}</div><div class="card-suit" style="font-size:0.6rem;">${sSym}</div></div>
+  </div>`;
+}
+
+function revealBotCard(raw, cardId) {
+  const r = raw[0], s = raw[1];
+  const rDisp = rankDisplay(r);
+  const sSym  = SUIT_SYMBOL[s];
+  const isRed = SUIT_COLOR[s] === 'red';
+  const el = document.getElementById(cardId);
+  el.className = 'card revealed ' + (isRed ? 'red-card' : 'black-card');
+  el.innerHTML = `
+    <div class="card-corner"><div class="card-rank">${rDisp}</div><div class="card-suit">${sSym}</div></div>
+    <div class="card-center">${sSym}</div>
+    <div class="card-corner bottom"><div class="card-rank">${rDisp}</div><div class="card-suit">${sSym}</div></div>
+  `;
+}
+
+function showResult(winner, dHuman, dBot) {
+  const panel = document.getElementById('resultPanel');
+  const headline = document.getElementById('resultHeadline');
+  const summary  = document.getElementById('betSummary');
+  const details  = document.getElementById('resultDetails');
+  const botReveal = document.getElementById('botReveal');
+
+  let headText = '', headClass = '';
+  if (winner === 1)  { headText = '💰 You Won the Hand!'; headClass = 'win'; }
+  else if (winner === -1) { headText = '📉 Bot Won the Hand!'; headClass = 'lose'; }
+  else { headText = '🤝 Market Neutral (Tie)'; headClass = 'tie'; }
+
+  headline.textContent = headText;
+  headline.className = 'result-headline ' + headClass;
+
+  summary.innerHTML = `You wagered: <span>${formatCurr(state.humanBet)}</span> | Bot wagered: <span>${formatCurr(state.botBet)}</span>`;
+
+  botReveal.innerHTML = state.botHole.map(c => renderSmallCard(c)).join('');
+
+  details.innerHTML = `
+    Your hand: <span class="hand-name">${state.humanEv.name}</span> <br> Bot hand: <span class="hand-name">${state.botEv.name}</span>
+  `;
+
+  const dh = document.getElementById('deltaHuman');
+  const db = document.getElementById('deltaBot');
+  
+  dh.textContent = (dHuman > 0 ? '+' : '') + formatCurr(dHuman);
+  dh.className   = 'delta-val ' + (dHuman > 0 ? 'pos' : dHuman < 0 ? 'neg' : 'zero');
+  
+  db.textContent = (dBot > 0 ? '+' : '') + formatCurr(dBot);
+  db.className   = 'delta-val ' + (dBot > 0 ? 'pos' : dBot < 0 ? 'neg' : 'zero');
+
+  panel.classList.add('show');
+}
+
+function updateScoreDisplay() {
+  const hs = document.getElementById('humanScore');
+  const bs = document.getElementById('botScore');
+  hs.textContent = formatCurr(state.humanScore);
+  bs.textContent = formatCurr(state.botScore);
+  hs.className = 'score-value ' + (state.humanScore > STARTING_CAPITAL ? 'positive' : state.humanScore < STARTING_CAPITAL ? 'negative' : '');
+  bs.className = 'score-value ' + (state.botScore > STARTING_CAPITAL ? 'positive' : state.botScore < STARTING_CAPITAL ? 'negative' : '');
+}
+
+function endGame() {
+  document.getElementById('endHumanScore').textContent = formatCurr(state.humanScore);
+  document.getElementById('endBotScore').textContent   = formatCurr(state.botScore);
+
+  let trophy = '⚖️', title = "Market Closed";
+  if (state.humanScore <= 0) { trophy = '☠️'; title = 'Margin Call (You Went Broke)'; }
+  else if (state.botScore <= 0) { trophy = '🏛️'; title = 'Hedge Fund Liquidated!'; }
+  else if (state.humanScore > state.botScore) { trophy = '📈'; title = 'Retail Beats Wall St.'; }
+  else if (state.botScore > state.humanScore) { trophy = '📉'; title = 'Algorithmic Dominance'; }
+  
+  document.getElementById('endTrophy').textContent = trophy;
+  document.getElementById('endTitle').textContent  = title;
+  document.getElementById('endSubtitle').textContent = `Concluded after ${state.round} trading rounds`;
+
+  if (state.humanScore > state.botScore) playWin();
+  else if (state.botScore > state.humanScore) playLoss();
+  else playTie();
+
+  showScreen('end');
+}
+
+function backToSetup() { showScreen('setup'); }
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
